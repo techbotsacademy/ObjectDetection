@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#101914">
+    <title>Fieldwork | Robotic arm vision control</title>
+    <link rel="stylesheet" href="styles.css">
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="Fieldwork home">
+        <span class="brand-mark" aria-hidden="true">F</span>
+        <span>fieldwork<span class="brand-dot">.</span></span>
+      </a>
+      <div class="topbar-meta"><span class="live-dot"></span> LOCAL CONTROL STATION</div>
+      <span class="version-tag">ESP32 / VISION</span>
+    </header>
+
+    <main class="app-shell">
+      <section class="intro">
+        <div>
+          <div class="eyebrow">ROBOTICS / WORKSPACE 01</div>
+          <h1>Vision control<span class="title-period">.</span></h1>
+          <p>Track a target, map its position, and route a movement to your arm.</p>
+        </div>
+        <div class="connection-card">
+          <span class="connection-icon" aria-hidden="true">⌁</span>
+          <div>
+            <span class="connection-label">CAMERA</span>
+            <strong id="camera-state">Not connected</strong>
+          </div>
+          <span class="status-pip" id="camera-pip"></span>
+        </div>
+      </section>
+
+      <div class="workspace">
+        <section class="vision-column" aria-label="Camera and detection">
+          <div class="panel camera-panel">
+            <div class="panel-heading camera-heading">
+              <div>
+                <span class="eyebrow">01 / LIVE INPUT</span>
+                <h2>Camera view</h2>
+              </div>
+              <span class="feed-badge" id="feed-badge"><span></span> STANDBY</span>
+            </div>
+
+            <div class="camera-stage" id="camera-stage">
+              <video id="camera" autoplay muted playsinline></video>
+              <canvas id="overlay" aria-label="Detection regions and target position"></canvas>
+              <canvas id="analysis" hidden></canvas>
+              <div class="stage-placeholder" id="stage-placeholder">
+                <div class="camera-glyph" aria-hidden="true">▧</div>
+                <strong>Your camera feed will appear here</strong>
+                <span>Start the camera to begin object tracking.</span>
+              </div>
+              <div class="stage-hint" id="stage-hint">DRAG BOXES TO POSITION · DRAG CORNER TO RESIZE</div>
+              <div class="pick-indicator" id="pick-indicator" hidden>CLICK THE OBJECT TO SAMPLE ITS COLOR</div>
+            </div>
+            <div class="camera-toolbar">
+              <button class="button button-primary" id="camera-toggle" type="button">
+                <span aria-hidden="true">▶</span> Start camera
+              </button>
+              <button class="button button-secondary" id="pick-color" type="button" disabled>
+                <span class="sample-swatch" id="sample-swatch"></span>
+                <span id="pick-label">Pick target color</span>
+              </button>
+              <label class="sensitivity-control" for="tolerance">
+                <span>COLOR TOLERANCE</span>
+                <input id="tolerance" type="range" min="18" max="110" value="48">
+                <output id="tolerance-value" for="tolerance">48</output>
+              </label>
+            </div>
+            <div class="camera-note"><span class="note-icon">i</span> For best results, use a distinct, solid-colored object against a contrasting background.</div>
+          </div>
+
+          <div class="panel target-panel">
+            <div class="panel-heading compact-heading">
+              <div>
+                <span class="eyebrow">02 / DETECTION</span>
+                <h2>Target coordinates</h2>
+              </div>
+              <span class="tracking-state" id="tracking-state"><i></i> WAITING</span>
+            </div>
+            <div class="target-readout">
+              <div class="coordinate">
+                <span class="coordinate-label">CENTER X</span>
+                <strong id="coord-x">—<small>%</small></strong>
+              </div>
+              <div class="coordinate">
+                <span class="coordinate-label">CENTER Y</span>
+                <strong id="coord-y">—<small>%</small></strong>
+              </div>
+              <div class="coordinate region-coordinate">
+                <span class="coordinate-label">ACTIVE REGION</span>
+                <strong id="active-region">—</strong>
+              </div>
+              <div class="coordinate">
+                <span class="coordinate-label">COMPONENT SAMPLES</span>
+                <strong id="component-size">—<small>px</small></strong>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <aside class="control-column" aria-label="Control settings">
+          <section class="panel regions-panel">
+            <div class="panel-heading compact-heading">
+              <div>
+                <span class="eyebrow">03 / WORKSPACE</span>
+                <h2>Detection regions</h2>
+              </div>
+              <span class="edit-tag">EDITABLE</span>
+            </div>
+            <p class="panel-description">Drag each zone on the camera to fit your pickup and drop-off areas.</p>
+            <div class="region-list">
+              <div class="region-row">
+                <span class="region-marker marker-a">A</span>
+                <div class="region-copy"><strong>Pickup zone</strong><span>Target enters region A</span></div>
+                <label class="toggle" aria-label="Enable pickup zone"><input id="zone-a-enabled" type="checkbox" checked><span></span></label>
+              </div>
+              <div class="region-row">
+                <span class="region-marker marker-b">B</span>
+                <div class="region-copy"><strong>Drop-off zone</strong><span>Target enters region B</span></div>
+                <label class="toggle" aria-label="Enable drop-off zone"><input id="zone-b-enabled" type="checkbox" checked><span></span></label>
+              </div>
+            </div>
+            <div class="region-key"><span class="key-a"></span> PICKUP <span class="key-b"></span> DROP-OFF</div>
+          </section>
+
+          <section class="panel mapping-panel">
+            <div class="panel-heading compact-heading">
+              <div>
+                <span class="eyebrow">04 / CALIBRATION</span>
+                <h2>Movement mapping</h2>
+              </div>
+              <span class="degrees-tag">DEGREES</span>
+            </div>
+            <p class="panel-description">Image position maps linearly to these servo limits. Adjust for your arm.</p>
+            <div class="axis-row">
+              <div class="axis-name"><span class="axis-chip">X</span><strong>Base</strong></div>
+              <label>MIN <input id="base-min" type="number" min="0" max="180" value="15"></label>
+              <span class="range-divider">—</span>
+              <label>MAX <input id="base-max" type="number" min="0" max="180" value="165"></label>
+            </div>
+            <div class="axis-row">
+              <div class="axis-name"><span class="axis-chip axis-y">Y</span><strong>Shoulder</strong></div>
+              <label>MIN <input id="shoulder-min" type="number" min="0" max="180" value="35"></label>
+              <span class="range-divider">—</span>
+              <label>MAX <input id="shoulder-max" type="number" min="0" max="180" value="145"></label>
+            </div>
+            <div class="axis-row axis-height-row">
+              <div class="axis-name"><span class="axis-chip axis-z">Z</span><strong>Height</strong></div>
+              <label>A <input id="height-a" type="number" min="0" max="180" value="55"></label>
+              <span class="range-divider">/</span>
+              <label>B <input id="height-b" type="number" min="0" max="180" value="95"></label>
+            </div>
+            <div class="mapping-preview">
+              <span>COMMAND PREVIEW</span>
+              <code id="command-preview">Awaiting target…</code>
+            </div>
+          </section>
+
+          <section class="panel device-panel">
+            <div class="panel-heading compact-heading">
+              <div>
+                <span class="eyebrow">05 / DEVICE LINK</span>
+                <h2>ESP32 connection</h2>
+              </div>
+              <span class="device-pip" id="device-pip"></span>
+            </div>
+            <label class="field-label" for="endpoint">HTTP endpoint</label>
+            <input class="endpoint-input" id="endpoint" type="url" value="http://192.168.4.1/move" spellcheck="false">
+            <div class="endpoint-help">POST JSON · Device must allow browser CORS requests</div>
+            <div class="arm-row">
+              <div class="arm-copy"><strong>Automatic movement</strong><span>Send updates while target is in a zone</span></div>
+              <label class="toggle arm-toggle" aria-label="Enable automatic movement"><input id="arm-enabled" type="checkbox"><span></span></label>
+            </div>
+            <div class="device-status" id="device-status" role="status">Disarmed · No commands will be sent</div>
+          </section>
+        </aside>
+      </div>
+      <footer class="footer"><span>FIELDWORK VISION CONTROL</span><span>All processing stays in this browser</span></footer>
+    </main>
+  </body>
+</html>
