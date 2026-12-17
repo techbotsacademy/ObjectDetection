@@ -473,7 +473,7 @@
     function getNormalizedClass(className) {
       const name = className.trim().toLowerCase();
       const roundClasses = new Set([
-        "cup", "doughnut", "frisbee", "sports ball", "clock", "mouse"
+        "doughnut", "frisbee", "sports ball", "clock", "mouse"
       ]);
 
       if (roundClasses.has(name)) return "wheel";
@@ -727,7 +727,7 @@
       voiceDeadline = Date.now() + VOICE_DURATION_MS;
       voiceButton.classList.add("listening");
       voiceButton.textContent = "Voice ON (5 min)";
-      setStatus("Listening for English commands for five minutes.", "success");
+      setStatus("Listening for English commands. Interpreting speech will appear here.", "success");
 
       clearTimeout(voiceExpiryTimer);
       voiceExpiryTimer = setTimeout(() => {
@@ -738,13 +738,21 @@
       speechRecognition = new Recognition();
       speechRecognition.lang = "en-US";
       speechRecognition.continuous = true;
-      speechRecognition.interimResults = false;
+      speechRecognition.interimResults = true;
       speechRecognition.maxAlternatives = 1;
 
       speechRecognition.onresult = (event) => {
         for (let index = event.resultIndex; index < event.results.length; index += 1) {
+          const result = event.results[index];
+          const transcript = result[0].transcript.trim();
+          if (transcript && !result.isFinal) {
+            setStatus(`Interpreting: "${transcript}"...`);
+          }
+        }
+
+        for (let index = event.resultIndex; index < event.results.length; index += 1) {
           if (event.results[index].isFinal) {
-            handleVoiceCommand(event.results[index][0].transcript);
+            handleVoiceCommand(event.results[index][0].transcript.trim());
           }
         }
       };
@@ -812,7 +820,7 @@
         spoon: ["spoon"],
         fork: ["fork"],
         wheel: ["wheel"],
-        cup:["cup"]
+        cup: ["cup"]
       };
 
       return (aliases[requestedTarget] || []).includes(detection.className);
@@ -826,16 +834,16 @@
       if (personCommand) {
         const side = ["left", "right"].find((zone) => zones[zone].detection?.kind === "person");
         if (!side) {
-          setStatus("No stable person detection is available in either zone.", "warning");
+          setStatus(`Heard "${transcript}": no stable person detection is available in either zone.`, "warning");
           return;
         }
 
-        sendCommand(side === "left" ? "L" : "R", `Voice command found a person in the ${side} zone.`);
+        sendCommand(side === "left" ? "L" : "R", `Interpreting "${transcript}" as a person in the ${side} zone.`);
         return;
       }
 
       const objectVerb = /\b(find|touch|pick|get|grab)\b/.test(phrase);
-      const requestedTarget = ["phone", "spoon", "fork", "wheel"]
+      const requestedTarget = ["phone", "spoon", "fork", "wheel", "cup"]
         .find((target) => new RegExp(`\\b${target}\\b`).test(phrase));
 
       if (objectVerb && requestedTarget) {
@@ -844,12 +852,15 @@
         );
 
         if (!side) {
-          setStatus(`No stable ${requestedTarget} detection is available in either zone.`, "warning");
+          setStatus(`Heard "${transcript}": no stable ${requestedTarget} detection is available in either zone.`, "warning");
           return;
         }
 
-        sendCommand(side === "left" ? "L" : "R", `Voice command found ${requestedTarget} in the ${side} zone.`);
+        sendCommand(side === "left" ? "L" : "R", `Interpreting "${transcript}" as ${requestedTarget} in the ${side} zone.`);
+        return;
       }
+
+      setStatus(`Heard "${transcript}", but no supported command was recognized. Try "find person" or "find cup".`, "warning");
     }
 
     connectButton.addEventListener("click", connectArduino);
