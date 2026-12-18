@@ -1,0 +1,45 @@
+# Fieldwork Vision Control
+
+A static, browser-only control panel for color-based object tracking and an ESP32-connected robotic arm. It uses HTML, CSS, and vanilla JavaScript; camera frames are processed locally and no API keys, paid services, libraries, or application server are required.
+
+## Architecture and data flow
+
+1. The browser requests webcam access with `getUserMedia` and displays the live video.
+2. Click **Pick target color**, then click the object in the video. The detector samples that pixel and compares it against a downscaled video frame, grouping matching pixels into connected components. The largest component is used as the object.
+3. The component centroid is expressed as normalized image coordinates (`x`, `y`, from 0 to 1). The app checks whether that center is inside enabled region A (pickup) or B (drop-off). The two regions can be dragged and resized over the video.
+4. The calibration settings map image X to base angle, image Y (inverted) to shoulder angle, and the active region to a configured height.
+5. The mapped command is previewed on screen. Only when **Automatic movement** is enabled does the browser POST it to the configured ESP32 endpoint. Requests are throttled, sent one at a time, and time out after five seconds.
+
+## Run locally
+
+Serve this directory over localhost (camera access requires a secure context):
+
+```sh
+python3 -m http.server 8000
+```
+
+Open `http://localhost:8000` in a supported browser, allow camera access, and click **Start camera**. Choose a distinct-colored object, adjust color tolerance if needed, and position the pickup/drop-off regions. Calibrate servo limits for the arm before enabling movement.
+
+For camera access from another device or a non-localhost host, serve the page over HTTPS.
+
+## ESP32 endpoint contract
+
+Set **HTTP endpoint** to the device's URL. The app sends JSON by `POST`; the default URL is `http://192.168.4.1/move`.
+
+```json
+{
+  "base": 83,
+  "shoulder": 102,
+  "height": 55,
+  "region": "A",
+  "detected": { "x": 0.453, "y": 0.391 }
+}
+```
+
+`base`, `shoulder`, and `height` are degrees within the configured ranges. `region` is `"A"` or `"B"`; `detected.x` and `detected.y` are normalized image coordinates. The device should respond with a successful HTTP status and allow the page's origin through CORS. Since JSON POST requests are preflighted by browsers, its handler must also answer `OPTIONS` and allow `POST`, `Content-Type`, and the page origin. No server-side proxy is included.
+
+## Safety and limitations
+
+The detector tracks the largest connected patch of the sampled color, not a semantic object class. It works best with a distinct solid color, even lighting, and a contrasting background. Tune tolerance to reduce false detections.
+
+This is a vision-to-command prototype, not a safety controller: it does not perform inverse kinematics, collision avoidance, homing, or physical emergency stopping. Verify the arm's safe limits and device-side command validation, test with movement disarmed, and keep a physical stop available before enabling automatic movement. Image-to-joint mapping is linear and must be calibrated for the camera and arm geometry.
