@@ -4,9 +4,9 @@ constexpr unsigned long SERIAL_BAUD = 9600;
 constexpr byte BASE_SERVO_PIN = 9;
 constexpr byte STATUS_LED_PIN = LED_BUILTIN;
 
-constexpr byte LEFT_POSITION = 30;
+constexpr byte LEFT_POSITION = 115;
 constexpr byte CENTER_POSITION = 90;
-constexpr byte RIGHT_POSITION = 150;
+constexpr byte RIGHT_POSITION = 75;
 
 Servo baseServo;
 byte targetPosition = CENTER_POSITION;
