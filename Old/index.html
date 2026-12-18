@@ -1,0 +1,898 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#050914">
+  <title>Robotic Arm Vision System</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #050914;
+      color: #e6f4ff;
+      font-synthesis: none;
+      --cyan: #38e8ff;
+      --muted: #8ca5b9;
+      --panel: rgba(8, 20, 34, .82);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      min-width: 320px;
+      min-height: 100vh;
+      margin: 0;
+      padding: 38px 20px 52px;
+      background:
+        radial-gradient(ellipse at 50% 33%, rgba(12, 72, 104, .31), transparent 55%),
+        radial-gradient(ellipse at 50% 100%, #050a12, #02040a 70%);
+    }
+
+    main {
+      width: min(100%, 1120px);
+      margin: 0 auto;
+      text-align: center;
+    }
+
+    h1 {
+      margin: 0;
+      color: var(--cyan);
+      font-size: clamp(1.45rem, 3.4vw, 2.45rem);
+      font-weight: 800;
+      letter-spacing: .16em;
+      line-height: 1.2;
+      text-transform: uppercase;
+      text-shadow: 0 0 24px rgba(56, 232, 255, .33);
+    }
+
+    .instructions {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 38px;
+      margin: 18px 0 13px;
+      padding: 8px 17px;
+      border: 1px solid rgba(56, 232, 255, .34);
+      border-radius: 999px;
+      background: rgba(8, 27, 43, .82);
+      color: #c9f8ff;
+      font-size: clamp(.67rem, 1.8vw, .84rem);
+      font-weight: 700;
+      letter-spacing: .055em;
+      box-shadow: inset 0 0 18px rgba(56, 232, 255, .05), 0 0 24px rgba(56, 232, 255, .07);
+    }
+
+    .debug-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px 28px;
+      width: min(100%, 900px);
+      margin: 0 auto 18px;
+      padding: 10px 14px;
+      border: 1px solid rgba(255, 213, 78, .65);
+      border-radius: 8px;
+      background: rgba(77, 57, 7, .27);
+      color: #ffda61;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: .79rem;
+      font-weight: 700;
+      box-shadow: 0 0 20px rgba(255, 202, 44, .07);
+    }
+
+    .debug-bar strong { color: #fff0a8; }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 12px;
+      margin: 0 auto 22px;
+    }
+
+    button {
+      min-height: 46px;
+      padding: 0 22px;
+      border: 1px solid transparent;
+      border-radius: 999px;
+      color: #fff;
+      font: inherit;
+      font-size: .9rem;
+      font-weight: 800;
+      letter-spacing: .02em;
+      cursor: pointer;
+      transition: transform .16s ease, filter .16s ease, opacity .16s ease, box-shadow .16s ease;
+    }
+
+    button:hover:not(:disabled) {
+      filter: brightness(1.12);
+      transform: translateY(-1px);
+    }
+
+    button:focus-visible {
+      outline: 3px solid #e8fbff;
+      outline-offset: 3px;
+    }
+
+    button:disabled {
+      cursor: not-allowed;
+      filter: saturate(.55);
+      opacity: .46;
+    }
+
+    .connect-button {
+      border-color: #ff9a54;
+      background: linear-gradient(135deg, #f47e2d, #c95718);
+      box-shadow: 0 0 19px rgba(244, 126, 45, .2);
+    }
+
+    .camera-button {
+      border-color: #55e99b;
+      background: linear-gradient(135deg, #21b976, #14834f);
+      box-shadow: 0 0 19px rgba(33, 185, 118, .2);
+    }
+
+    .voice-button {
+      border-color: #bb8cff;
+      background: linear-gradient(135deg, #8752e9, #6135b7);
+      box-shadow: 0 0 19px rgba(135, 82, 233, .23);
+    }
+
+    .voice-button.listening {
+      animation: voice-pulse 1.8s ease-in-out infinite;
+    }
+
+    @keyframes voice-pulse {
+      50% { box-shadow: 0 0 28px rgba(185, 138, 255, .64); }
+    }
+
+    .status {
+      min-height: 22px;
+      margin: -7px auto 16px;
+      color: var(--muted);
+      font-size: .84rem;
+      line-height: 1.5;
+    }
+
+    .status[data-tone="error"] { color: #ff9b9b; }
+    .status[data-tone="success"] { color: #8fffc1; }
+    .status[data-tone="warning"] { color: #ffda78; }
+
+    .viewport {
+      position: relative;
+      width: min(900px, 100%);
+      aspect-ratio: 9 / 5;
+      margin: 0 auto;
+      overflow: hidden;
+      border: 1px solid rgba(56, 232, 255, .85);
+      border-radius: 5px;
+      background-color: #050b12;
+      background-image:
+        linear-gradient(rgba(56, 232, 255, .08) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(56, 232, 255, .08) 1px, transparent 1px),
+        radial-gradient(ellipse at center, rgba(10, 52, 69, .2), transparent 70%);
+      background-size: 40px 40px, 40px 40px, auto;
+      box-shadow:
+        0 0 0 1px rgba(56, 232, 255, .13),
+        0 0 34px rgba(20, 183, 218, .12),
+        inset 0 0 44px rgba(0, 0, 0, .8);
+    }
+
+    .viewport::after {
+      position: absolute;
+      z-index: 1;
+      inset: 0;
+      background: linear-gradient(transparent 48%, rgba(56, 232, 255, .028) 50%, transparent 52%);
+      background-size: 100% 8px;
+      content: "";
+      pointer-events: none;
+    }
+
+    #displayCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      background: transparent;
+      object-fit: fill;
+    }
+
+    #cameraVideo, #inferenceCanvas { display: none; }
+
+    .zone {
+      position: absolute;
+      z-index: 2;
+      top: 50%;
+      display: flex;
+      width: 37.7778%;
+      max-width: 340px;
+      aspect-ratio: 1;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      transform: translateY(-50%);
+      border: 2px dashed rgba(56, 232, 255, .64);
+      background: rgba(8, 31, 44, .08);
+      color: rgba(173, 235, 248, .82);
+      text-shadow: 0 0 12px rgba(0, 0, 0, .9);
+      transition: border-color .2s ease, background .2s ease, box-shadow .2s ease;
+      pointer-events: none;
+    }
+
+    .zone.left { left: 10%; }
+    .zone.right { right: 10%; }
+
+    .zone-name {
+      color: rgba(113, 206, 225, .78);
+      font-size: clamp(.58rem, 1.4vw, .75rem);
+      font-weight: 800;
+      letter-spacing: .22em;
+    }
+
+    .zone-label {
+      max-width: 94%;
+      overflow: hidden;
+      font-size: clamp(.9rem, 3vw, 1.55rem);
+      font-weight: 900;
+      letter-spacing: .12em;
+      text-overflow: ellipsis;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .zone.active.person {
+      border: 3px solid #ff465b;
+      background: rgba(255, 40, 67, .2);
+      color: #fff;
+      box-shadow: inset 0 0 38px rgba(255, 39, 61, .22), 0 0 28px rgba(255, 42, 63, .3);
+    }
+
+    .zone.active.person .zone-name { color: #ffc0c8; }
+
+    .zone.active.object {
+      border: 3px solid #30f38d;
+      background: rgba(30, 230, 126, .16);
+      color: #d7ffe9;
+      box-shadow: inset 0 0 38px rgba(36, 245, 139, .17), 0 0 28px rgba(30, 236, 131, .27);
+    }
+
+    .zone.active.object .zone-name { color: #a7ffd0; }
+
+    .corner {
+      position: absolute;
+      z-index: 3;
+      width: 26px;
+      height: 26px;
+      border-color: #8ff4ff;
+      border-style: solid;
+      opacity: .9;
+      pointer-events: none;
+    }
+
+    .corner.tl { top: 10px; left: 10px; border-width: 2px 0 0 2px; }
+    .corner.tr { top: 10px; right: 10px; border-width: 2px 2px 0 0; }
+    .corner.bl { bottom: 10px; left: 10px; border-width: 0 0 2px 2px; }
+    .corner.br { right: 10px; bottom: 10px; border-width: 0 2px 2px 0; }
+
+    .viewport-caption {
+      display: flex;
+      justify-content: space-between;
+      width: min(900px, 100%);
+      margin: 9px auto 0;
+      color: #6d8b9f;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: .68rem;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+    }
+
+    @media (max-width: 620px) {
+      body { padding: 27px 12px 36px; }
+      .instructions { padding-inline: 10px; letter-spacing: 0; }
+      .debug-bar { gap: 5px 15px; font-size: .69rem; }
+      .controls { gap: 8px; }
+      button { min-height: 42px; padding-inline: 14px; font-size: .78rem; }
+      .zone { border-width: 1px; }
+      .zone.active { border-width: 2px; }
+      .viewport-caption { font-size: .58rem; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+        scroll-behavior: auto !important;
+        transition-duration: .01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Robotic Arm Vision System</h1>
+
+    <div class="instructions">
+      1. CONNECT ARDUINO → 2. START CAMERA → 3. PRESS VOICE BUTTON
+    </div>
+
+    <div class="debug-bar" role="status" aria-live="polite">
+      <span>Last signal sent: <strong id="lastSignal">—</strong></span>
+      <span>Person zone (stable): <strong id="personZone">—</strong></span>
+    </div>
+
+    <div class="controls" aria-label="System controls">
+      <button class="connect-button" id="connectButton" type="button">Connect Arduino</button>
+      <button class="camera-button" id="cameraButton" type="button" disabled>Start Camera</button>
+      <button class="voice-button" id="voiceButton" type="button" disabled>Voice ON (5 min)</button>
+    </div>
+
+    <p class="status" id="statusMessage" role="status" aria-live="polite">
+      Connect an Arduino to begin. Camera access is enabled after serial connection.
+    </p>
+
+    <section class="viewport" aria-label="Live camera view and detection zones">
+      <video id="cameraVideo" autoplay muted playsinline></video>
+      <canvas id="inferenceCanvas" width="1000" height="700" aria-hidden="true"></canvas>
+      <canvas id="displayCanvas" width="1000" height="700" aria-label="Mirrored camera view with object detection overlays"></canvas>
+
+      <div class="zone left" id="leftZone" aria-label="Left detection zone">
+        <span class="zone-name">LEFT ZONE</span>
+        <span class="zone-label">CLEAR</span>
+      </div>
+      <div class="zone right" id="rightZone" aria-label="Right detection zone">
+        <span class="zone-name">RIGHT ZONE</span>
+        <span class="zone-label">CLEAR</span>
+      </div>
+
+      <span class="corner tl" aria-hidden="true"></span>
+      <span class="corner tr" aria-hidden="true"></span>
+      <span class="corner bl" aria-hidden="true"></span>
+      <span class="corner br" aria-hidden="true"></span>
+    </section>
+
+    <div class="viewport-caption" aria-hidden="true">
+      <span>Vision feed · mirrored</span>
+      <span id="modelStatus">Model: standby</span>
+    </div>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
+  <script>
+    "use strict";
+
+    const DETECTION_THRESHOLD = 0.35;
+    const STABLE_MISS_MS = 850;
+    const INFERENCE_INTERVAL_MS = 160;
+    const VOICE_DURATION_MS = 5 * 60 * 1000;
+    const CAMERA_WIDTH = 1000;
+    const CAMERA_HEIGHT = 700;
+
+    const video = document.getElementById("cameraVideo");
+    const inferenceCanvas = document.getElementById("inferenceCanvas");
+    const inferenceContext = inferenceCanvas.getContext("2d", { willReadFrequently: true });
+    const displayCanvas = document.getElementById("displayCanvas");
+    const displayContext = displayCanvas.getContext("2d");
+    const connectButton = document.getElementById("connectButton");
+    const cameraButton = document.getElementById("cameraButton");
+    const voiceButton = document.getElementById("voiceButton");
+    const statusMessage = document.getElementById("statusMessage");
+    const lastSignalDisplay = document.getElementById("lastSignal");
+    const personZoneDisplay = document.getElementById("personZone");
+    const modelStatus = document.getElementById("modelStatus");
+    const leftZoneElement = document.getElementById("leftZone");
+    const rightZoneElement = document.getElementById("rightZone");
+
+    let serialPort = null;
+    let model = null;
+    let camera = null;
+    let cameraActive = false;
+    let inferenceBusy = false;
+    let lastInferenceAt = 0;
+    let latestPredictions = [];
+    let lastSignal = "—";
+    let speechRecognition = null;
+    let voiceActive = false;
+    let voiceDeadline = 0;
+    let voiceRestartTimer = null;
+    let voiceExpiryTimer = null;
+    let serialWriteQueue = Promise.resolve();
+
+    const zones = {
+      left: { detection: null, lastSeen: 0 },
+      right: { detection: null, lastSeen: 0 }
+    };
+
+    function setStatus(message, tone = "") {
+      statusMessage.textContent = message;
+      statusMessage.dataset.tone = tone;
+    }
+
+    function updateZoneElement(element, zone) {
+      const label = element.querySelector(".zone-label");
+      element.classList.remove("active", "person", "object");
+
+      if (!zone.detection) {
+        label.textContent = "CLEAR";
+        return;
+      }
+
+      element.classList.add("active", zone.detection.kind);
+      label.textContent = zone.detection.displayName;
+    }
+
+    function updateStableZoneDisplay() {
+      const personZones = [];
+      if (zones.left.detection?.kind === "person") personZones.push("LEFT");
+      if (zones.right.detection?.kind === "person") personZones.push("RIGHT");
+      personZoneDisplay.textContent = personZones.length ? personZones.join(" + ") : "—";
+
+      updateZoneElement(leftZoneElement, zones.left);
+      updateZoneElement(rightZoneElement, zones.right);
+    }
+
+    function updateLastSignal(command) {
+      lastSignal = command;
+      lastSignalDisplay.textContent = command;
+    }
+
+    function sendCommand(command, reason) {
+      if (!["L", "R", "C"].includes(command)) {
+        setStatus("Internal command was not recognized; no serial signal was sent.", "error");
+        return;
+      }
+
+      updateLastSignal(command);
+
+      if (!serialPort?.writable) {
+        setStatus(`${reason} Signal ${command} shown locally; connect an Arduino to transmit it.`, "warning");
+        return;
+      }
+
+      const portForWrite = serialPort;
+      serialWriteQueue = serialWriteQueue
+        .then(async () => {
+          if (serialPort !== portForWrite || !portForWrite.writable) {
+            throw new Error("The Arduino connection is no longer available.");
+          }
+          const writer = portForWrite.writable.getWriter();
+          try {
+            await writer.write(new TextEncoder().encode(command));
+          } finally {
+            writer.releaseLock();
+          }
+        })
+        .catch((error) => {
+          setStatus(`Could not send ${command} to the Arduino: ${error.message}`, "error");
+        });
+    }
+
+    function getNormalizedClass(className) {
+      const name = className.trim().toLowerCase();
+      const roundClasses = new Set([
+        "doughnut", "frisbee", "sports ball", "clock", "mouse"
+      ]);
+
+      if (roundClasses.has(name)) return "wheel";
+      if (name === "cell phone") return "phone";
+      return name;
+    }
+
+    function makeDetection(prediction) {
+      const originalName = prediction.class.trim();
+      const isPerson = originalName.toLowerCase() === "person";
+      const normalizedClass = isPerson ? "person" : getNormalizedClass(originalName);
+
+      return {
+        kind: isPerson ? "person" : "object",
+        className: normalizedClass,
+        displayName: isPerson
+          ? "PERSON"
+          : normalizedClass === "wheel"
+            ? "WHEEL"
+            : originalName.toUpperCase(),
+        score: prediction.score,
+        bbox: prediction.bbox
+      };
+    }
+
+    function chooseZoneForDetection(prediction) {
+      const centerX = prediction.bbox[0] + prediction.bbox[2] / 2;
+      return centerX < CAMERA_WIDTH / 2 ? "left" : "right";
+    }
+
+    function updateDetections(predictions) {
+      const now = Date.now();
+      const observed = { left: null, right: null };
+
+      for (const prediction of predictions) {
+        if (prediction.score < DETECTION_THRESHOLD) continue;
+
+        const side = chooseZoneForDetection(prediction);
+        const detection = makeDetection(prediction);
+        const current = observed[side];
+
+        // Prefer a person label when a person and an object share a zone.
+        if (
+          !current ||
+          (detection.kind === "person" && current.kind !== "person") ||
+          (detection.kind === current.kind && detection.score > current.score)
+        ) {
+          observed[side] = detection;
+        }
+      }
+
+      for (const side of ["left", "right"]) {
+        if (observed[side]) {
+          zones[side].detection = observed[side];
+          zones[side].lastSeen = now;
+        } else if (zones[side].detection && now - zones[side].lastSeen > STABLE_MISS_MS) {
+          zones[side].detection = null;
+        }
+      }
+
+      updateStableZoneDisplay();
+
+      if (!zones.left.detection && !zones.right.detection && lastSignal !== "C") {
+        sendCommand("C", "No stable person or object is in either zone.");
+      }
+    }
+
+    function drawPredictions() {
+      displayContext.save();
+      displayContext.lineWidth = 2;
+      displayContext.font = "700 16px ui-monospace, monospace";
+      displayContext.textBaseline = "top";
+
+      for (const prediction of latestPredictions) {
+        if (prediction.score < DETECTION_THRESHOLD) continue;
+
+        const [x, y, width, height] = prediction.bbox;
+        const isPerson = prediction.class.toLowerCase() === "person";
+        const color = isPerson ? "#ff5366" : "#38e8ff";
+        const label = `${prediction.class.toUpperCase()} ${Math.round(prediction.score * 100)}%`;
+
+        displayContext.strokeStyle = color;
+        displayContext.shadowColor = color;
+        displayContext.shadowBlur = 9;
+        displayContext.strokeRect(x, y, width, height);
+        displayContext.shadowBlur = 0;
+
+        const labelWidth = displayContext.measureText(label).width + 12;
+        const labelY = Math.max(0, y - 25);
+        displayContext.fillStyle = color;
+        displayContext.fillRect(x, labelY, labelWidth, 23);
+        displayContext.fillStyle = "#041018";
+        displayContext.fillText(label, x + 6, labelY + 3);
+      }
+
+      displayContext.restore();
+    }
+
+    function drawMirroredFrame() {
+      if (!cameraActive || video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return;
+
+      inferenceContext.save();
+      inferenceContext.setTransform(-1, 0, 0, 1, CAMERA_WIDTH, 0);
+      inferenceContext.drawImage(video, 0, 0, CAMERA_WIDTH, CAMERA_HEIGHT);
+      inferenceContext.restore();
+
+      displayContext.clearRect(0, 0, CAMERA_WIDTH, CAMERA_HEIGHT);
+      displayContext.save();
+      displayContext.setTransform(-1, 0, 0, 1, CAMERA_WIDTH, 0);
+      displayContext.drawImage(video, 0, 0, CAMERA_WIDTH, CAMERA_HEIGHT);
+      displayContext.restore();
+
+      drawPredictions();
+
+      const now = performance.now();
+      if (model && !inferenceBusy && now - lastInferenceAt >= INFERENCE_INTERVAL_MS) {
+        inferenceBusy = true;
+        lastInferenceAt = now;
+
+        model.detect(inferenceCanvas)
+          .then((predictions) => {
+            latestPredictions = predictions;
+            updateDetections(predictions);
+          })
+          .catch((error) => {
+            setStatus(`Object detection stopped: ${error.message}`, "error");
+          })
+          .finally(() => {
+            inferenceBusy = false;
+          });
+      }
+    }
+
+    async function connectArduino() {
+      if (!("serial" in navigator)) {
+        setStatus("Web Serial is not supported in this browser. Use Chrome or Edge on HTTPS or localhost.", "error");
+        return;
+      }
+
+      try {
+        setStatus("Choose the Arduino serial port in the browser prompt…");
+        const selectedPort = await navigator.serial.requestPort();
+        await selectedPort.open({ baudRate: 9600 });
+
+        serialPort = selectedPort;
+        connectButton.textContent = "Arduino Connected";
+        cameraButton.disabled = false;
+        setStatus("Arduino connected at 9600 baud. Start the camera when ready.", "success");
+      } catch (error) {
+        if (error.name === "NotFoundError") {
+          setStatus("No serial port was selected. Connect the Arduino and try again.", "warning");
+        } else {
+          setStatus(`Could not connect to the Arduino: ${error.message}`, "error");
+        }
+      }
+    }
+
+    async function startCamera() {
+      if (!serialPort?.writable) {
+        setStatus("Connect the Arduino before starting the camera.", "warning");
+        return;
+      }
+
+      if (!window.Camera || !navigator.mediaDevices?.getUserMedia) {
+        setStatus("Camera support is unavailable. Use a current browser on HTTPS or localhost.", "error");
+        return;
+      }
+
+      if (!window.cocoSsd || !window.tf) {
+        setStatus("The vision libraries did not load. Check your internet connection and reload this page.", "error");
+        return;
+      }
+
+      cameraButton.disabled = true;
+      setStatus("Loading TensorFlow.js and COCO-SSD…");
+      modelStatus.textContent = "Model: loading";
+
+      try {
+        await window.tf.ready();
+        if (!model) {
+          model = await window.cocoSsd.load({ base: "lite_mobilenet_v2" });
+        }
+        modelStatus.textContent = "Model: COCO-SSD ready";
+      } catch (error) {
+        modelStatus.textContent = "Model: unavailable";
+        cameraButton.disabled = false;
+        setStatus(`Could not load COCO-SSD: ${error.message}`, "error");
+        return;
+      }
+
+      try {
+        camera = new window.Camera(video, {
+          onFrame: async () => drawMirroredFrame(),
+          width: CAMERA_WIDTH,
+          height: CAMERA_HEIGHT
+        });
+
+        cameraActive = true;
+        await camera.start();
+
+        cameraButton.textContent = "Stop Camera";
+        cameraButton.disabled = false;
+        voiceButton.disabled = false;
+        setStatus("Camera is running. Detection threshold: 0.35. Enable voice recognition when ready.", "success");
+      } catch (error) {
+        cameraActive = false;
+        camera = null;
+        cameraButton.textContent = "Start Camera";
+        cameraButton.disabled = false;
+        setStatus(`Could not start the camera. Check camera permission and availability: ${error.message}`, "error");
+      }
+    }
+
+    function stopCamera() {
+      cameraActive = false;
+      voiceButton.disabled = true;
+      stopVoiceRecognition();
+
+      try {
+        camera?.stop();
+      } catch (error) {
+        setStatus(`Camera stopped, but its stream reported an error: ${error.message}`, "warning");
+      }
+
+      camera = null;
+      latestPredictions = [];
+      zones.left.detection = null;
+      zones.right.detection = null;
+      updateStableZoneDisplay();
+      displayContext.clearRect(0, 0, CAMERA_WIDTH, CAMERA_HEIGHT);
+      cameraButton.textContent = "Start Camera";
+      cameraButton.disabled = false;
+
+      if (lastSignal !== "C") sendCommand("C", "Camera stopped.");
+      else setStatus("Camera stopped.", "warning");
+    }
+
+    function getSpeechRecognitionConstructor() {
+      return window.SpeechRecognition || window.webkitSpeechRecognition || null;
+    }
+
+    function startVoiceRecognition() {
+      const Recognition = getSpeechRecognitionConstructor();
+
+      if (!Recognition) {
+        setStatus("Voice recognition is not supported in this browser. Try Chrome or Edge.", "error");
+        return;
+      }
+
+      voiceActive = true;
+      voiceDeadline = Date.now() + VOICE_DURATION_MS;
+      voiceButton.classList.add("listening");
+      voiceButton.textContent = "Voice ON (5 min)";
+      setStatus("Listening for English commands. Interpreting speech will appear here.", "success");
+
+      clearTimeout(voiceExpiryTimer);
+      voiceExpiryTimer = setTimeout(() => {
+        stopVoiceRecognition();
+        setStatus("Five-minute voice session ended. Press the voice button to start another session.", "warning");
+      }, VOICE_DURATION_MS);
+
+      speechRecognition = new Recognition();
+      speechRecognition.lang = "en-US";
+      speechRecognition.continuous = true;
+      speechRecognition.interimResults = true;
+      speechRecognition.maxAlternatives = 1;
+
+      speechRecognition.onresult = (event) => {
+        for (let index = event.resultIndex; index < event.results.length; index += 1) {
+          const result = event.results[index];
+          const transcript = result[0].transcript.trim();
+          if (transcript && !result.isFinal) {
+            setStatus(`Interpreting: "${transcript}"...`);
+          }
+        }
+
+        for (let index = event.resultIndex; index < event.results.length; index += 1) {
+          if (event.results[index].isFinal) {
+            handleVoiceCommand(event.results[index][0].transcript.trim());
+          }
+        }
+      };
+
+      speechRecognition.onerror = (event) => {
+        if (event.error === "not-allowed" || event.error === "service-not-allowed") {
+          stopVoiceRecognition();
+          setStatus("Microphone permission was denied or voice recognition is unavailable. Allow microphone access and try again.", "error");
+        } else if (event.error === "audio-capture") {
+          setStatus("No working microphone was found. Connect a microphone and try again.", "error");
+        } else if (event.error !== "no-speech" && event.error !== "aborted") {
+          setStatus(`Voice recognition error: ${event.error}. Listening will resume if possible.`, "warning");
+        }
+      };
+
+      speechRecognition.onend = () => {
+        if (!voiceActive || Date.now() >= voiceDeadline) return;
+
+        clearTimeout(voiceRestartTimer);
+        voiceRestartTimer = setTimeout(() => {
+          if (!voiceActive || !speechRecognition) return;
+          try {
+            speechRecognition.start();
+          } catch (error) {
+            if (error.name !== "InvalidStateError") {
+              setStatus(`Could not restart voice recognition: ${error.message}`, "warning");
+            }
+          }
+        }, 350);
+      };
+
+      try {
+        speechRecognition.start();
+      } catch (error) {
+        stopVoiceRecognition();
+        setStatus(`Could not start voice recognition: ${error.message}`, "error");
+      }
+    }
+
+    function stopVoiceRecognition() {
+      voiceActive = false;
+      clearTimeout(voiceRestartTimer);
+      clearTimeout(voiceExpiryTimer);
+      voiceButton.classList.remove("listening");
+      voiceButton.textContent = "Voice ON (5 min)";
+
+      if (speechRecognition) {
+        speechRecognition.onend = null;
+        try {
+          speechRecognition.stop();
+        } catch (error) {
+          if (error.name !== "InvalidStateError") {
+            setStatus(`Voice recognition could not stop cleanly: ${error.message}`, "warning");
+          }
+        }
+        speechRecognition = null;
+      }
+    }
+
+    function matchesObjectTarget(detection, requestedTarget) {
+      if (!detection || detection.kind !== "object") return false;
+
+      const aliases = {
+        phone: ["phone", "cell phone"],
+        spoon: ["spoon"],
+        fork: ["fork"],
+        wheel: ["wheel"],
+        cup: ["cup"]
+      };
+
+      return (aliases[requestedTarget] || []).includes(detection.className);
+    }
+
+    function handleVoiceCommand(transcript) {
+      const phrase = transcript.toLowerCase().trim();
+      const personCommand = /\b(point|find|where|show|locate)\b/.test(phrase) &&
+        /\bperson\b/.test(phrase);
+
+      if (personCommand) {
+        const side = ["left", "right"].find((zone) => zones[zone].detection?.kind === "person");
+        if (!side) {
+          setStatus(`Heard "${transcript}": no stable person detection is available in either zone.`, "warning");
+          return;
+        }
+
+        sendCommand(side === "left" ? "L" : "R", `Interpreting "${transcript}" as a person in the ${side} zone.`);
+        return;
+      }
+
+      const objectVerb = /\b(find|touch|pick|get|grab)\b/.test(phrase);
+      const requestedTarget = ["phone", "spoon", "fork", "wheel", "cup"]
+        .find((target) => new RegExp(`\\b${target}\\b`).test(phrase));
+
+      if (objectVerb && requestedTarget) {
+        const side = ["left", "right"].find((zone) =>
+          matchesObjectTarget(zones[zone].detection, requestedTarget)
+        );
+
+        if (!side) {
+          setStatus(`Heard "${transcript}": no stable ${requestedTarget} detection is available in either zone.`, "warning");
+          return;
+        }
+
+        sendCommand(side === "left" ? "L" : "R", `Interpreting "${transcript}" as ${requestedTarget} in the ${side} zone.`);
+        return;
+      }
+
+      setStatus(`Heard "${transcript}", but no supported command was recognized. Try "find person" or "find cup".`, "warning");
+    }
+
+    connectButton.addEventListener("click", connectArduino);
+
+    cameraButton.addEventListener("click", () => {
+      if (cameraActive) stopCamera();
+      else startCamera();
+    });
+
+    voiceButton.addEventListener("click", () => {
+      if (voiceActive) {
+        stopVoiceRecognition();
+        setStatus("Voice recognition is off.", "warning");
+      } else if (cameraActive) {
+        startVoiceRecognition();
+      }
+    });
+
+    if ("serial" in navigator) {
+      navigator.serial.addEventListener("disconnect", (event) => {
+        if (event.port !== serialPort) return;
+
+        serialPort = null;
+        connectButton.textContent = "Connect Arduino";
+        cameraButton.disabled = true;
+        setStatus("Arduino disconnected. Reconnect it before starting the camera or sending commands.", "error");
+      });
+    } else {
+      setStatus("Web Serial is not supported here. Use Chrome or Edge on HTTPS or localhost.", "warning");
+    }
+
+    updateStableZoneDisplay();
+  </script>
+</body>
+</html>
